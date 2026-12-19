@@ -1,0 +1,54 @@
+name: Unzip and Deploy
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip archive
+        run: |
+          mkdir -p _site
+          ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Ошибка: ZIP-архив не найден в корне репозитория!"
+            exit 1
+          fi
+          unzip -o "$ZIP_FILE" -d _site
+          # Если index.html оказался во вложенной папке, переносим файлы в корень _site
+          if [ ! -f _site/index.html ]; then
+            SUBDIR=$(find _site -maxdepth 2 -name "index.html" -exec dirname {} \; | head -n 1)
+            if [ -n "$SUBDIR" ]; then
+              mv "$SUBDIR"/* _site/
+            fi
+          fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4 
