@@ -1,4 +1,4 @@
-name: Unzip and Deploy
+name: Unzip, Build and Deploy
 
 on:
   push:
@@ -26,23 +26,47 @@ jobs:
 
       - name: Unzip archive
         run: |
-          mkdir -p _site
+          mkdir -p project
           ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
           if [ -z "$ZIP_FILE" ]; then
             echo "Ошибка: ZIP-архив не найден в корне репозитория!"
             exit 1
           fi
-          unzip -o "$ZIP_FILE" -d _site
-          # Если index.html оказался во вложенной папке, переносим файлы в корень _site
-          if [ ! -f _site/index.html ]; then
-            SUBDIR=$(find _site -maxdepth 2 -name "index.html" -exec dirname {} \; | head -n 1)
+          unzip -o "$ZIP_FILE" -d project
+          if [ ! -f project/package.json ] && [ ! -f project/index.html ]; then
+            SUBDIR=$(find project -maxdepth 2 \( -name "package.json" -o -name "index.html" \) -exec dirname {} \; | head -n 1)
             if [ -n "$SUBDIR" ]; then
-              mv "$SUBDIR"/* _site/
+              mv "$SUBDIR"/* project/
             fi
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build project
+        working-directory: project
+        run: |
+          if [ -f package.json ]; then
+            npm install
+            npm run build
+            # Если Vite собрал сайт в папку dist, переносим её в _site
+            if [ -d dist ]; then
+              mv dist ../_site
+            elif [ -d build ]; then
+              mv build ../_site
+            else
+              cp -r . ../_site
+            fi
+          else
+            cp -r . ../_site
           fi
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
