@@ -49,9 +49,8 @@ jobs:
         working-directory: project
         run: |
           if [ -f package.json ]; then
-            npm install
-            npm run build
-            # Если Vite собрал сайт в папку dist, переносим её в _site
+            npm install --legacy-peer-deps
+            npx vite build --base=./ || npm run build
             if [ -d dist ]; then
               mv dist ../_site
             elif [ -d build ]; then
